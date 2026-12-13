@@ -1,0 +1,9 @@
+# Entorno de construcción de Yocto: se regenera con Kas (ver index.html)
+build/
+layers/
+meta-sgl/
+venv/
+
+__pycache__/
+*.pyc
+*.log

@@ -1,0 +1,521 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SGL SpaceLink Lab</title>
+<meta name="description" content="Laboratorio virtual de comunicaciones espaciales: Space Grade Linux, construido con Yocto y corriendo en QEMU/KVM, hace de computadora de a bordo, y Ubuntu 22.04 hace de estación terrestre. Telecomando y telemetría sobre HTTP/TCP, camino a un modelo de radioenlace.">
+<meta name="theme-color" content="#03070B">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#03070B; --card:#08121B; --inset:#060E15; --line:#123349; --track:#0C2131;
+  --text:#BDEBFA; --muted:#5FA9C9; --faded:#3E6E86; --accent:#29C6F2; --active-bg:#0A2232;
+  --glow:rgba(41,198,242,.28); --hover:#E8FBFF; --warn:#F2C14E; --ok:#5FE0C4; --alarm:#FF6B5E;
+  --space:#B79CFF; --space-glow:rgba(183,156,255,.30);
+  --code-bg:#02070C; --com:#4C7A90; --fn:#E8FBFF;
+  --sans:'Space Grotesk',system-ui,sans-serif; --mono:'JetBrains Mono',ui-monospace,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background-color:var(--bg);background-image:radial-gradient(circle at 50% 0,rgba(183,156,255,.08),transparent 55%),linear-gradient(rgba(41,198,242,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(41,198,242,.035) 1px,transparent 1px);background-size:100% 100%,32px 32px,32px 32px;background-attachment:fixed;color:var(--text);font-family:var(--mono)}
+a{color:var(--text)}a:hover{color:var(--hover)}
+a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--text);outline-offset:2px}
+.wrap{max-width:1320px;margin:0 auto;padding:40px 16px 56px;display:flex;flex-direction:column;gap:28px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+.label{font-size:12px;letter-spacing:.16em;color:var(--muted);text-transform:uppercase}
+.small{font-size:13px;color:var(--muted);line-height:1.6}
+.small b{color:var(--text)}
+code{font-family:var(--mono);color:var(--fn)}
+
+/* Portada */
+header{display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);gap:28px;align-items:start;border-bottom:1px solid var(--line);padding-bottom:28px}
+.hero-text{display:flex;flex-direction:column;gap:14px;min-width:0;padding-top:8px}
+h1{margin:0;font-family:var(--sans);font-weight:700;font-size:clamp(32px,5.4vw,52px);line-height:1.05;color:var(--accent);text-shadow:0 0 18px var(--glow)}
+h1 span{color:var(--space);text-shadow:0 0 18px var(--space-glow)}
+@media (max-width:980px){header{grid-template-columns:1fr}}
+.status{align-self:flex-start;display:inline-flex;gap:10px;align-items:center;border:1px solid var(--ok);border-radius:999px;padding:6px 14px;font-size:12.5px;color:var(--ok);background:rgba(95,224,196,.06)}
+.links{display:flex;flex-wrap:wrap;gap:10px}
+.links a{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:8px;background:var(--inset);text-decoration:none;font-size:14px}
+.links a:hover{border-color:var(--accent);box-shadow:0 0 12px var(--glow)}
+
+/* Simulador */
+.sim{border:1px solid var(--space);border-radius:14px;box-shadow:0 0 28px var(--space-glow);background:var(--inset);padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.sim-how{margin:0;padding-left:18px;font-size:12.5px;line-height:1.55;color:var(--muted)}
+.sim-how b{color:var(--text)}
+.ladder{width:100%;height:auto;display:block;background:var(--code-bg);border:1px solid var(--line);border-radius:10px}
+.ladder text{font-family:var(--mono);fill:var(--text)}
+.ladder .sub{fill:var(--muted)}
+.ladder .axis{stroke:var(--line);stroke-width:3}
+.ladder .pk{stroke-width:2.5;fill:none}
+.ladder .pk.up{stroke:var(--warn)} .ladder .pk.down{stroke:var(--ok)}
+.ladder .pk.lost{stroke:var(--alarm);stroke-dasharray:6 5}
+.ladder .wait{stroke:var(--faded);stroke-width:1.5;stroke-dasharray:2 5}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:var(--active-bg);color:var(--text);font-family:var(--mono);font-size:13px;cursor:pointer;text-align:left}
+.btn:hover{border-color:var(--accent);box-shadow:0 0 12px var(--glow)}
+.btn[aria-pressed="true"]{border-color:var(--accent);color:var(--hover)}
+.btn.cmd{border-color:rgba(242,193,78,.55)} .btn.tlm{border-color:rgba(95,224,196,.55)}
+select.btn{padding-right:10px}
+.ctrl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:10px}
+.ctrl label{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--muted)}
+.ctrl label b{color:var(--text)}
+input[type=range]{width:100%;accent-color:var(--space);min-height:28px}
+.verdict{border-radius:8px;padding:10px 12px;font-size:12.5px;line-height:1.6;border:1px solid var(--line);background:var(--card)}
+.verdict b{font-family:var(--sans);font-size:14px}
+.verdict .ok{color:var(--ok)} .verdict .bad{color:var(--alarm)} .verdict .w{color:var(--warn)}
+
+/* Cadena */
+.chain{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}
+.chain .step{flex:1 1 150px;border:1px solid var(--accent);border-radius:8px;padding:10px 12px;background:var(--active-bg);display:flex;flex-direction:column;gap:4px;box-shadow:0 0 14px var(--glow) inset}
+.chain .step.deep{border-color:var(--space);box-shadow:0 0 14px var(--space-glow) inset}
+.chain .step.todo{border-style:dashed;border-color:var(--faded);box-shadow:none;background:var(--inset)}
+.chain .step b{font-family:var(--sans);font-size:16px;color:var(--text)}
+.chain .step span.small{font-size:12px}
+.chain .arrow{align-self:center;color:var(--muted);font-size:12px;text-align:center}
+.chain .arrow small{display:block;color:var(--faded);font-size:11px;max-width:110px}
+.note{border-left:3px solid var(--warn);background:var(--inset);padding:10px 14px;border-radius:0 8px 8px 0;font-size:13px;line-height:1.6;color:var(--text);margin:0}
+.note b{color:var(--warn)}
+.note.ok{border-left-color:var(--ok)} .note.ok b{color:var(--ok)}
+
+.block{display:flex;flex-direction:column;gap:18px;padding:22px}
+.block-head{display:flex;flex-direction:column;gap:6px}
+h2{margin:0;font-family:var(--sans);font-size:26px;font-weight:700;color:var(--accent)}
+h3{margin:0;font-family:var(--sans);font-size:17px;color:var(--text)}
+.facts{display:flex;flex-wrap:wrap;gap:8px}
+.fact{border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:12px;color:var(--text);background:var(--inset)}
+.fact b{color:var(--accent)}
+.body{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));align-items:start}
+.col{display:flex;flex-direction:column;gap:16px;min-width:0}
+
+.shot{box-shadow:0 0 16px rgba(41,198,242,.10);border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--code-bg);min-width:0}
+.shot-bar{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--line);background:var(--inset)}
+.dot{flex:none;width:11px;height:11px;border-radius:50%}
+.dot:nth-child(1){background:#29C6F2}.dot:nth-child(2){background:#1FA79B}.dot:nth-child(3){background:#1B4A66}
+.shot-bar .file{margin-left:8px;font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+pre{margin:0;padding:14px 16px;overflow-x:auto;font-size:12.5px;line-height:1.6;color:var(--text);tab-size:4}
+pre .c{color:var(--com);font-style:italic}
+
+.io{width:100%;border-collapse:collapse;font-size:12.5px}
+.io th,.io td{padding:7px 12px;border-bottom:1px solid var(--track);text-align:left;vertical-align:top;line-height:1.5}
+.io th{color:var(--muted);font-weight:500;font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+.io td:first-child{color:var(--fn);font-weight:700;white-space:nowrap}
+.io tr.warn td{color:var(--warn)}
+.scroll{overflow-x:auto}
+
+.eq{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+.eq div{border:1px solid var(--line);border-radius:10px;background:var(--inset);padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.eq .f{font-family:var(--mono);font-size:15px;color:var(--fn)}
+
+.timeline{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:0}
+.timeline li{display:grid;grid-template-columns:120px 1fr;gap:16px;padding:12px 0;border-bottom:1px dashed var(--line)}
+.timeline li:last-child{border-bottom:0}
+.timeline .when{font-size:12px;color:var(--accent)}
+.timeline .what{font-size:13px;line-height:1.6;color:var(--text)}
+.timeline .what .small{display:block;margin-top:2px}
+.tag{display:inline-block;font-size:11px;padding:1px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted);margin-left:6px;vertical-align:1px}
+.tag.done{border-color:var(--ok);color:var(--ok)} .tag.todo{border-color:var(--faded);color:var(--faded)} .tag.check{border-color:var(--warn);color:var(--warn)}
+@media (max-width:560px){.timeline li{grid-template-columns:1fr;gap:4px}}
+
+footer{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:20px;font-size:13px;color:var(--muted);line-height:1.6}
+footer ul{margin:0;padding-left:18px}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="hero-text">
+    <p class="label" style="margin:0">Laboratorio virtual · diciembre 2026 · comunicaciones espaciales</p>
+    <h1>SGL <span>SpaceLink</span> Lab</h1>
+    <span class="status">● Fases I–III hechas · SGL arranca, hay telecomando y telemetría</span>
+    <p class="small" style="margin:0;font-size:15px">Un satélite que no existe, con un sistema operativo de verdad. <b>Space Grade Linux</b> (SGL), construido con Yocto y corriendo en QEMU/KVM, hace de <b>computadora de a bordo</b>. Ubuntu 22.04, en la misma PC, hace de <b>estación terrestre</b>.</p>
+    <p class="small" style="margin:0">La meta es convertir los problemas de radioenlace de Comunicaciones II (presupuesto de enlace, <i>E<sub>b</sub>/N<sub>0</sub></i>, BER, latencia) en <b>experimentos medibles</b> sobre la entrega de telemetría. Hoy el enlace es una red virtual sin pérdidas; lo siguiente es estropearlo a propósito y medir.</p>
+    <nav class="links" aria-label="Accesos">
+      <a href="https://github.com/lcmj2803/space_linux_lab">Repositorio en GitHub</a>
+      <a href="#experimentos">Experimentos A y B</a>
+      <a href="#radioenlace">Del radioenlace al paquete</a>
+      <a href="https://lcmj2803.github.io/ion-labs/">Proyecto hermano: Redes ION-DTN</a>
+      <a href="https://lcmj2803.github.io/engineering_lab/">← Engineering Lab</a>
+    </nav>
+  </div>
+
+  <section class="sim" aria-label="Simulador de un telecomando sobre un enlace con retardo y ruido">
+    <span class="label">Pruébalo · simulación en el navegador</span>
+    <ol class="sim-how">
+      <li>Elige a qué <b>distancia</b> está el satélite y la <b>E<sub>b</sub>/N<sub>0</sub></b> del enlace (BPSK en AWGN).</li>
+      <li>Pide un <b>telecomando</b> o manda <b>telemetría</b>: es el mismo <code>wget</code> de los experimentos A y B, paquete por paquete.</li>
+      <li>Los paquetes perdidos salen en rojo. Mira cuánto espera TCP antes de reenviar comparado con lo que tarda la luz.</li>
+    </ol>
+
+    <div class="ctrl">
+      <label for="dist">Distancia (retardo de un sentido d/c)
+        <select class="btn" id="dist">
+          <option value="0">sin netem · el enlace de hoy</option>
+          <option value="1.834">LEO · 550 km · 1,8 ms</option>
+          <option value="119.4" selected>GEO · 35 786 km · 119 ms</option>
+          <option value="1282">Luna · 384 400 km · 1,28 s</option>
+        </select>
+      </label>
+      <label for="where">Dónde se pone el retardo
+        <select class="btn" id="where">
+          <option value="both">en los dos sentidos · d/c cada uno</option>
+          <option value="sat">solo a la salida del satélite · 2d/c</option>
+        </select>
+      </label>
+      <label for="ebn0"><span>E<sub>b</sub>/N<sub>0</sub> = <b id="ebn0v"></b> · P<sub>b</sub> = <b id="pbv"></b></span>
+        <input type="range" id="ebn0" min="4" max="14" step="0.5" value="10">
+      </label>
+    </div>
+
+    <svg class="ladder" id="ladder" viewBox="0 0 800 360" role="img" aria-labelledby="ladTitle">
+      <title id="ladTitle">Diagrama de escalera: la estación a la izquierda, el satélite a la derecha, el tiempo hacia abajo. Cada flecha es un paquete.</title>
+    </svg>
+
+    <div class="row">
+      <button class="btn cmd" id="btnCmd" type="button">Telecomando · wget command.txt</button>
+      <button class="btn tlm" id="btnTlm" type="button">Telemetría · GET ?temperature=25…</button>
+      <button class="btn" id="btnMC" type="button">Repetir 500 veces</button>
+    </div>
+    <div class="verdict" id="verdict" role="status" aria-live="polite"></div>
+    <p class="small" style="margin:0">Supuestos: errores de bit independientes y sin codificación (un bit errado pierde el paquete), tamaños de paquete aproximados, RTO de 1 s en el handshake y de 3·RTT (mínimo 200 ms) después, duplicado en cada reintento. No es SGL ni una medición: es lo que la Fase IV va a medir de verdad.</p>
+  </section>
+</header>
+
+<section class="card" aria-label="Arquitectura" style="display:flex;flex-direction:column;gap:12px">
+  <span class="label">La cadena de hoy · todo dentro de una PC</span>
+  <div class="chain">
+    <div class="step"><span class="label">Tierra · host</span><b>Estación terrestre</b><span class="small">Ubuntu 22.04 · <code>python3 -m http.server 8080</code></span></div><span class="arrow">↔<small>SLIRP · gateway 10.0.2.2</small></span>
+    <div class="step todo"><span class="label">Por hacer · Fases IV–VIII</span><b>Simulador de radioenlace</b><span class="small">retardo, interrupciones, BER con <code>tc netem</code></span></div><span class="arrow">↔<small>enp0s2 · 10.0.2.15/24</small></span>
+    <div class="step deep"><span class="label">Espacio · virtual</span><b>Satélite</b><span class="small">SGL 0.1 en QEMU/KVM · busybox <code>wget</code></span></div>
+  </div>
+  <p class="note"><b>Las dos conexiones las abre el satélite.</b> Con SLIRP, el satélite ve a la estación en <code>10.0.2.2</code>, pero la estación no puede abrirle una conexión al satélite sin redirigir un puerto (<code>hostfwd</code>). Por eso el telecomando no se «envía»: el satélite lo descarga.</p>
+</section>
+
+<!-- ============================ CONSTRUCCIÓN ============================ -->
+<section class="card block" id="construccion" aria-labelledby="h-con">
+  <div class="block-head">
+    <span class="label">Fases I y II · el sistema operativo de a bordo</span>
+    <h2 id="h-con">Construir Space Grade Linux desde cero</h2>
+    <p class="small" style="margin:0">Yocto no instala un sistema: lo <b>compila</b>, paquete por paquete, a partir de recetas. Kas lee un archivo YAML que dice qué capas (<i>layers</i>) usar y para qué máquina, y llama a BitBake. El resultado es una imagen mínima que QEMU arranca como si fuera hardware.</p>
+  </div>
+  <div class="facts">
+    <span class="fact">Kas <b>5.3</b> en un venv</span>
+    <span class="fact"><b>2989</b> tareas de BitBake</span>
+    <span class="fact">Linux <b>6.6.147</b>-yocto-standard</span>
+    <span class="fact"><code>core-image-minimal</code> · <b>78</b> paquetes</span>
+    <span class="fact">x86-64 · <b>2</b> vCPU · <b>2 GiB</b></span>
+    <span class="fact">host: <b>16</b> CPU lógicas · 13 GiB · AMD-V</span>
+  </div>
+  <div class="body">
+    <div class="col">
+      <div class="shot">
+        <div class="shot-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="file">Arrancar el satélite · desde ~/space_linux_lab</span></div>
+<pre>source venv/bin/activate
+export KAS_WORK_DIR="$PWD"
+
+kas shell meta-sgl/kas/sgl-scarthgap-qemux86-64.yml \
+  -c 'runqemu qemux86-64 nographic kvm slirp qemuparams="-smp 2 -m 2048"'
+
+<span class="c"># nographic: la consola de SGL sale en la misma terminal</span>
+<span class="c"># kvm: usa la virtualización del CPU (AMD-V) en vez de emularlo</span>
+<span class="c"># slirp: red en espacio de usuario, sin interfaz tap en el host</span></pre>
+      </div>
+      <p class="note"><b>Sin KVM se colgaba.</b> Las primeras corridas, con el CPU emulado, daban bloqueos RCU (el kernel avisa que un CPU no avanza). Con KVM arranca. La causa exacta sigue sin confirmar.</p>
+    </div>
+    <div class="col">
+      <div class="scroll"><table class="io">
+        <thead><tr><th>Satélite virtual</th><th>Valor</th></tr></thead>
+        <tbody>
+          <tr><td>Sistema operativo</td><td>Space Grade Linux 0.1 (wone)</td></tr>
+          <tr><td>Kernel</td><td>Linux 6.6.147-yocto-standard, x86-64</td></tr>
+          <tr><td>Recursos</td><td>2 vCPU, 2 GiB de RAM (<code>-smp 2 -m 2048</code>)</td></tr>
+          <tr><td>Interfaz</td><td><code>enp0s2</code> · 10.0.2.15/24</td></tr>
+          <tr><td>Gateway</td><td>10.0.2.2 (la estación terrestre, vista a través de SLIRP)</td></tr>
+          <tr><td>Transporte</td><td>TCP · HTTP al puerto 8080 de la estación</td></tr>
+        </tbody>
+      </table></div>
+      <p class="small" style="margin:0">El repositorio guarda solo lo que hace falta para reproducirlo. <code>build/</code> (20 GB de caché y descargas), <code>layers/</code>, <code>venv/</code> y el clon de <a href="https://github.com/space-grade-linux/meta-sgl">meta-sgl</a> se regeneran con Kas siguiendo la <a href="https://sgl.elisa.tech/building.html">guía de construcción de SGL</a>.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ EXPERIMENTOS ============================ -->
+<section class="card block" id="experimentos" aria-labelledby="h-exp">
+  <div class="block-head">
+    <span class="label">Fase III · 11 de diciembre de 2026</span>
+    <h2 id="h-exp">Telecomando y telemetría</h2>
+    <p class="small" style="margin:0">Los dos experimentos usan una sola herramienta en cada lado: un servidor HTTP de Python en la estación y <code>wget</code> en el satélite. Lo que cambia es hacia dónde viajan los datos útiles.</p>
+  </div>
+  <div class="body">
+    <div class="col">
+      <h3>A · Telecomando: Tierra → satélite</h3>
+      <div class="shot">
+        <div class="shot-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="file">Ubuntu · estación terrestre</span></div>
+<pre>cd ~/space_linux_lab
+echo "Ground Control to Satellite: HELLO" &gt; command.txt
+python3 -m http.server 8080 --bind 127.0.0.1</pre>
+      </div>
+      <div class="shot">
+        <div class="shot-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="file">SGL · satélite</span></div>
+<pre>wget -O /tmp/command.txt http://10.0.2.2:8080/command.txt
+cat /tmp/command.txt
+Ground Control to Satellite: HELLO
+
+<span class="c"># en el log de Ubuntu: HTTP 200</span></pre>
+      </div>
+      <p class="small" style="margin:0">El servidor escucha solo en <code>127.0.0.1</code> y aun así el satélite llega: SLIRP traduce <code>10.0.2.2</code> al loopback del host. Por lo mismo, en el host no hay una interfaz del enlace donde poner <code>netem</code>.</p>
+    </div>
+    <div class="col">
+      <h3>B · Telemetría: satélite → Tierra</h3>
+      <div class="shot">
+        <div class="shot-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="file">SGL · satélite</span></div>
+<pre>wget -O /tmp/ack.txt \
+  "http://10.0.2.2:8080/command.txt?temperature=25&amp;battery=98&amp;status=OK"</pre>
+      </div>
+      <div class="shot">
+        <div class="shot-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="file">Ubuntu · log del servidor</span></div>
+<pre>GET /command.txt?temperature=25&amp;battery=98&amp;status=OK HTTP/1.1   <span class="c"># 200</span></pre>
+      </div>
+      <div class="scroll"><table class="io">
+        <thead><tr><th>Variable</th><th>Valor</th><th>Origen</th></tr></thead>
+        <tbody>
+          <tr><td>temperature</td><td>25 °C</td><td>simulado</td></tr>
+          <tr><td>battery</td><td>98 %</td><td>simulado</td></tr>
+          <tr><td>status</td><td>OK</td><td>simulado</td></tr>
+        </tbody>
+      </table></div>
+      <p class="small" style="margin:0">La telemetría viaja <b>dentro de la URL</b> de una petición GET. Es un truco: no hace falta ningún programa nuevo en la estación, basta con leer el log. Una estación de verdad la guardaría en una base de datos o en un sistema de recepción dedicado.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ RADIOENLACE ============================ -->
+<section class="card block" id="radioenlace" aria-labelledby="h-rad">
+  <div class="block-head">
+    <span class="label">Fases IV a VIII · lo que viene</span>
+    <h2 id="h-rad">Del radioenlace al paquete perdido</h2>
+    <p class="small" style="margin:0">El curso termina en la BER. El satélite virtual vive en paquetes. El puente entre los dos es una cadena de cuatro fórmulas, y la última es la que traduce bits errados en paquetes que TCP tiene que reenviar.</p>
+  </div>
+  <div class="eq">
+    <div><span class="label">1 · Potencia recibida (dB)</span><span class="f">P<sub>r</sub> = P<sub>t</sub> + G<sub>t</sub> + G<sub>r</sub> − L<sub>FS</sub> − L<sub>otros</sub></span><span class="small">Presupuesto de enlace: todo en dB, todo se suma.</span></div>
+    <div><span class="label">2 · Pérdida de espacio libre</span><span class="f">L<sub>FS</sub> = 20 log<sub>10</sub>(4πd / λ)</span><span class="small">La potencia se reparte en una esfera de radio d.</span></div>
+    <div><span class="label">3 · BER de BPSK en AWGN</span><span class="f">P<sub>b</sub> = Q(√(2E<sub>b</sub>/N<sub>0</sub>))</span><span class="small"><i>E<sub>b</sub>/N<sub>0</sub></i> en escala lineal, no en dB.</span></div>
+    <div><span class="label">4 · Pérdida de un paquete de n bits</span><span class="f">p = 1 − (1 − P<sub>b</sub>)<sup>n</sup></span><span class="small">Solo si los errores son independientes y no hay codificación de canal.</span></div>
+  </div>
+  <div class="body">
+    <div class="col">
+      <p class="note"><b>BER no es pérdida de paquetes.</b> La fórmula 4 depende de la longitud de la trama: con <i>P<sub>b</sub></i> = 10<sup>−4</sup>, un SYN de 60 B se pierde un 4,7 % de las veces y una trama de 1500 B, un 70 %. Con errores en ráfaga o con codificación de canal la cuenta cambia. En <code>tc netem</code>, <code>loss random</code> es pérdida independiente por paquete; <code>loss state</code> y <code>loss gemodel</code> modelan ráfagas (Gilbert-Elliot).</p>
+      <p class="note ok"><b>Latencia:</b> t<sub>p</sub> = d/c. Para el satélite virtual el retardo no viene del espacio sino de <code>netem</code>, que solo retrasa lo que <b>sale</b> de la interfaz donde se pone. El simulador de arriba deja comparar las dos formas de repartirlo.</p>
+    </div>
+    <div class="col">
+      <h3>Lo que falta para la Fase IV</h3>
+      <div class="scroll"><table class="io">
+        <thead><tr><th>Pieza</th><th>Estado en la imagen construida</th></tr></thead>
+        <tbody>
+          <tr><td>netem en el kernel</td><td>Está, como módulo: <code>CONFIG_NET_SCH_NETEM=m</code>.</td></tr>
+          <tr class="warn"><td>módulo en el rootfs</td><td>Falta <code>kernel-module-sch-netem</code>: hay que agregarlo a <code>IMAGE_INSTALL</code> y reconstruir.</td></tr>
+          <tr class="warn"><td>comando tc</td><td>Falta <code>iproute2-tc</code>, y busybox no trae <code>tc</code>.</td></tr>
+          <tr class="warn"><td>interfaz en el host</td><td>SLIRP no crea ninguna. Opciones: netem dentro de SGL sobre <code>enp0s2</code>, o cambiar SLIRP por una interfaz tap.</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ ESTADO ============================ -->
+<section class="card block" id="estado" aria-labelledby="h-est">
+  <div class="block-head">
+    <span class="label">Hoja de ruta · 12 fases</span>
+    <h2 id="h-est">Dónde va el proyecto</h2>
+  </div>
+  <ol class="timeline">
+    <li><span class="when">Fase I</span><span class="what">Construcción de Space Grade Linux con Kas y Yocto. <span class="tag done">hecho</span></span></li>
+    <li><span class="when">Fase II</span><span class="what">Virtualización con QEMU/KVM y red SLIRP. <span class="tag done">hecho</span></span></li>
+    <li><span class="when">Fase III</span><span class="what">Telecomando y telemetría básica sobre HTTP/TCP. <span class="tag done">hecho</span><span class="small">Experimentos A y B, 11 dic 2026.</span></span></li>
+    <li><span class="when">línea base</span><span class="what">Tiempo de transferencia, entregas y fallos en N repeticiones, sin perturbar el enlace. <span class="tag check">siguiente</span></span></li>
+    <li><span class="when">Fase IV</span><span class="what">Latencia con <code>tc netem</code>, sin alterar otras conexiones del host. <span class="tag todo">por hacer</span></span></li>
+    <li><span class="when">Fase V</span><span class="what">Interrupciones del enlace. <span class="tag todo">por hacer</span></span></li>
+    <li><span class="when">Fases VI–VIII</span><span class="what">Calculadora de presupuesto de enlace, modulaciones digitales y el modelo de BER aplicado al enlace virtual. <span class="tag todo">por hacer</span></span></li>
+    <li><span class="when">Fase IX</span><span class="what">ION-DTN en el satélite: comparar HTTP contra BPv7, conectado con <a href="https://lcmj2803.github.io/ion-labs/">Redes ION-DTN</a>. <span class="tag todo">por hacer</span></span></li>
+    <li><span class="when">Fases X–XII</span><span class="what">NASA cFS como software de vuelo, una misión simulada completa y la publicación de resultados. <span class="tag todo">por hacer</span></span></li>
+  </ol>
+  <p class="note"><b>Alcance:</b> no hay radio física ni modelo de propagación implementado todavía. La plataforma es experimental: no se ha validado su estabilidad a largo plazo y no está certificada para vuelo.</p>
+</section>
+
+<footer>
+  <span>Fuentes:</span>
+  <ul>
+    <li><a href="https://sgl.elisa.tech/building.html">Space Grade Linux · guía de construcción</a> y repositorio <a href="https://github.com/space-grade-linux/meta-sgl">space-grade-linux/meta-sgl</a>.</li>
+    <li><code>man tc-netem</code>: <code>delay</code>, <code>loss random</code>, <code>loss state</code>, <code>loss gemodel</code>.</li>
+    <li><a href="https://www.rfc-editor.org/rfc/rfc6298">RFC 6298 · Computing TCP's Retransmission Timer</a>: RTO inicial de 1 s y backoff exponencial.</li>
+  </ul>
+  <span>El simulador calcula la BER de BPSK y la escalera de paquetes de TCP en JavaScript. No corre SGL ni es una medición.</span>
+</footer>
+
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var SVGNS = "http://www.w3.org/2000/svg";
+  function el(name, attrs, parent) {
+    var e = document.createElementNS(SVGNS, name);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+
+  // ---------- Modelo: BER → pérdida de paquete ----------
+  // erfc con error fraccional < 1,2e-7 (aproximación de Chebyshev)
+  function erfc(x) {
+    var z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    var r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 +
+      t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 +
+      t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  function Q(x) { return 0.5 * erfc(x / Math.SQRT2); }
+  function berBPSK(ebn0dB) { return Q(Math.sqrt(2 * Math.pow(10, ebn0dB / 10))); }
+  function pLoss(pb, bytes) { return 1 - Math.pow(1 - pb, 8 * bytes); }
+
+  // ---------- Modelo: un wget, paquete por paquete ----------
+  // S = satélite (abre la conexión), T = estación terrestre
+  var EXCH = {
+    cmd: [["S", "T", "SYN", 60, true], ["T", "S", "SYN-ACK", 60, true],
+          ["S", "T", "ACK · GET /command.txt", 140, false], ["T", "S", "200 OK · command.txt", 260, false]],
+    tlm: [["S", "T", "SYN", 60, true], ["T", "S", "SYN-ACK", 60, true],
+          ["S", "T", "ACK · GET ?temperature=25…", 180, false], ["T", "S", "200 OK · ack.txt", 260, false]]
+  };
+  var RTO_MAX = 120000, HS_RETRIES = 6, DATA_RETRIES = 15;
+
+  function run(kind, oneWay, where, pb) {
+    var dST = where === "sat" ? 2 * oneWay : oneWay;  // satélite → Tierra
+    var dTS = where === "sat" ? 0 : oneWay;           // Tierra → satélite
+    var rtt = dST + dTS, t = 0, pk = [], retx = 0;
+    var steps = EXCH[kind];
+    for (var i = 0; i < steps.length; i++) {
+      var s = steps[i], d = s[0] === "S" ? dST : dTS, p = pLoss(pb, s[3]);
+      for (var k = 0; ; k++) {
+        var lost = Math.random() < p;
+        pk.push({ from: s[0], label: s[2], t0: t, t1: t + d, lost: lost, k: k });
+        if (!lost) { t += d; break; }
+        if (k >= (s[4] ? HS_RETRIES : DATA_RETRIES)) return { pk: pk, total: t, ok: false, retx: retx };
+        var base = s[4] ? 1000 : Math.max(200, 3 * rtt);
+        t += Math.min(RTO_MAX, base * Math.pow(2, k));
+        retx += 1;
+      }
+    }
+    return { pk: pk, total: t, ok: true, retx: retx };
+  }
+
+  // ---------- Formato ----------
+  var nf1 = new Intl.NumberFormat("es", { maximumFractionDigits: 1 });
+  var nf2 = new Intl.NumberFormat("es", { maximumFractionDigits: 2 });
+  function fmtT(ms) { return ms < 1000 ? nf1.format(ms) + " ms" : nf2.format(ms / 1000) + " s"; }
+  function fmtP(p) {
+    if (p < 1e-12) return "< 10⁻¹²";
+    var e = Math.floor(Math.log10(p)), m = p / Math.pow(10, e);
+    var sup = String(e).replace(/-/g, "⁻").replace(/\d/g, function (c) { return "⁰¹²³⁴⁵⁶⁷⁸⁹"[c]; });
+    return nf1.format(m) + "×10" + sup;
+  }
+  function pct(p) { return p < 0.0005 ? "< 0,1 %" : nf1.format(100 * p) + " %"; }
+
+  // ---------- Dibujo de la escalera ----------
+  var svg = $("ladder"), XT = 170, XS = 630;
+  function draw(res) {
+    while (svg.lastChild && svg.lastChild.nodeName !== "title") svg.removeChild(svg.lastChild);
+    var n = res.pk.length, H = Math.max(280, 130 + n * 46);
+    svg.setAttribute("viewBox", "0 0 800 " + H);
+    var top = 70, span = H - top - 50 - n * 30, T = Math.max(res.total, 1e-9);
+    function y(t, j) { return top + span * (t / T) + j * 30; }
+
+    var h1 = el("text", { x: XT, y: 30, "text-anchor": "middle", "font-size": 20 }, svg); h1.textContent = "📡 Estación";
+    var h2 = el("text", { x: XS, y: 30, "text-anchor": "middle", "font-size": 20 }, svg); h2.textContent = "🛰️ Satélite SGL";
+    var s1 = el("text", { x: XT, y: 52, "text-anchor": "middle", "font-size": 14, "class": "sub" }, svg); s1.textContent = "10.0.2.2:8080";
+    var s2 = el("text", { x: XS, y: 52, "text-anchor": "middle", "font-size": 14, "class": "sub" }, svg); s2.textContent = "10.0.2.15";
+    el("line", { x1: XT, y1: top - 6, x2: XT, y2: H - 14, "class": "axis" }, svg);
+    el("line", { x1: XS, y1: top - 6, x2: XS, y2: H - 14, "class": "axis" }, svg);
+
+    res.pk.forEach(function (p, j) {
+      var xa = p.from === "S" ? XS : XT, xb = p.from === "S" ? XT : XS;
+      var ya = y(p.t0, j), yb = y(p.t1, j) + 22;
+      if (p.lost) { xb = (xa + xb) / 2; yb = (ya + yb) / 2; }
+      el("line", { x1: xa, y1: ya, x2: xb, y2: yb, "class": "pk " + (p.lost ? "lost" : (p.from === "S" ? "down" : "up")) }, svg);
+      if (p.lost) {
+        var x = el("text", { x: xb, y: yb + 7, "text-anchor": "middle", "font-size": 22, fill: "#FF6B5E" }, svg); x.textContent = "✕";
+        var nxt = res.pk[j + 1];
+        if (nxt) el("line", { x1: xa, y1: ya, x2: xa, y2: y(nxt.t0, j + 1), "class": "wait" }, svg);
+      } else {
+        el("circle", { cx: xb, cy: yb, r: 4, fill: p.from === "S" ? "#5FE0C4" : "#F2C14E" }, svg);
+      }
+      var lab = el("text", { x: 400, y: (ya + yb) / 2 - 8, "text-anchor": "middle", "font-size": 14 }, svg);
+      lab.textContent = p.label + (p.k ? " (reintento " + p.k + ")" : "") + (p.lost ? " · perdido" : "");
+      var tt = el("text", { x: p.from === "S" ? 790 : 10, y: ya + 5, "text-anchor": p.from === "S" ? "end" : "start", "font-size": 13, "class": "sub" }, svg);
+      tt.textContent = fmtT(p.t0);
+    });
+    var lg = el("text", { x: 400, y: H - 6, "text-anchor": "middle", "font-size": 13, "class": "sub" }, svg);
+    lg.textContent = "verde: satélite → Tierra · amarillo: Tierra → satélite · rojo: perdido";
+    if (res.ok) {
+      var last = res.pk[n - 1], ye = y(last.t1, n - 1) + 22;
+      var te = el("text", { x: 10, y: ye + 5, "font-size": 13, fill: "#5FE0C4" }, svg); te.textContent = fmtT(res.total);
+    }
+  }
+
+  // ---------- Estado y controles ----------
+  var kind = "cmd";
+  function params() {
+    return { oneWay: Number($("dist").value), where: $("where").value, pb: berBPSK(Number($("ebn0").value)) };
+  }
+  function showParams() {
+    var e = Number($("ebn0").value), pb = berBPSK(e);
+    $("ebn0v").textContent = nf1.format(e) + " dB";
+    $("pbv").textContent = fmtP(pb);
+    return pb;
+  }
+  function single() {
+    var P = params(), res = run(kind, P.oneWay, P.where, P.pb);
+    draw(res);
+    var steps = EXCH[kind];
+    var rtt = 2 * P.oneWay; // igual en los dos repartos: dST + dTS
+    $("verdict").innerHTML =
+      "<b>" + (kind === "cmd" ? "Telecomando" : "Telemetría") + ": " +
+      (res.ok ? "<span class=ok>entregado en " + fmtT(res.total) + "</span>" : "<span class=bad>wget se rinde: la conexión no se completa</span>") + "</b><br>" +
+      "Sin pérdidas serían 2·RTT = " + fmtT(2 * rtt) + " (RTT = " + fmtT(rtt) + "). " +
+      "Reintentos: " + (res.retx ? "<span class=w>" + res.retx + "</span>" : "0") + ".<br>" +
+      "Pérdida por paquete: SYN " + pct(pLoss(P.pb, steps[0][3])) + " · GET " + pct(pLoss(P.pb, steps[2][3])) +
+      " · 200 OK " + pct(pLoss(P.pb, steps[3][3])) + ".";
+  }
+  function monteCarlo() {
+    var P = params(), N = 500, times = [], fails = 0, retx = 0, res;
+    for (var i = 0; i < N; i++) {
+      res = run(kind, P.oneWay, P.where, P.pb);
+      retx += res.retx;
+      if (res.ok) times.push(res.total); else fails += 1;
+    }
+    draw(res);
+    times.sort(function (a, b) { return a - b; });
+    function q(f) { return times.length ? fmtT(times[Math.min(times.length - 1, Math.floor(f * times.length))]) : "—"; }
+    $("verdict").innerHTML =
+      "<b>" + N + " " + (kind === "cmd" ? "telecomandos" : "envíos de telemetría") + " a " + nf1.format(Number($("ebn0").value)) + " dB</b> (abajo, el último)<br>" +
+      "Entregados: <span class=ok>" + times.length + "</span> · fallidos: " + (fails ? "<span class=bad>" + fails + "</span>" : "0") +
+      " · reintentos por envío: " + nf2.format(retx / N) + "<br>" +
+      "Tiempo: mediana " + q(0.5) + " · p95 " + q(0.95) + " · máx " + q(0.999999) + ".";
+  }
+
+  $("btnCmd").addEventListener("click", function () { kind = "cmd"; single(); });
+  $("btnTlm").addEventListener("click", function () { kind = "tlm"; single(); });
+  $("btnMC").addEventListener("click", monteCarlo);
+  $("ebn0").addEventListener("input", function () { showParams(); single(); });
+  $("dist").addEventListener("change", single);
+  $("where").addEventListener("change", single);
+
+  showParams();
+  single();
+})();
+</script>
+</body>
+</html>
